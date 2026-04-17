@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+        <!--
+            cache-path — app ka internal cache folder
+            - CameraX yahan temporary photo save karega
+            - name = koi bhi naam (URI mein yahi dikhega)
+            - path="." = poora cache directory allow hai
+        -->
+        <cache-path
+            name="camera_photos"
+            path="." />
+
+        <!--
+            external-files-path — external storage ka app-specific folder
+            - kuch devices pe cache write fail hota hai, fallback ke liye
+        -->
+        <external-files-path
+            name="camera_photos_external"
+            path="." />
+    </paths>
