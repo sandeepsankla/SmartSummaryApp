@@ -18,7 +18,8 @@ class EmbeddingViewModel @Inject constructor(
     private val dao: SummaryDao
 ) : ViewModel() {
 
-    private val geminiApiKey = "AIzaSyCFkZn5i208_0bv_M6J1EHMyIfg9g-Hm-s"
+    private val geminiApiKey = "gemini_key"
+
 
     // Save summary
     fun saveSummary(text: String) {

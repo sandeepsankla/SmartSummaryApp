@@ -38,8 +38,7 @@ class SummaryRepository @Inject constructor(
         // Anthropic API — fallback ke liye
         private const val ANTHROPIC_API_URL =
             "https://api.anthropic.com/v1/messages"
-        private const val ANTHROPIC_API_KEY =
-            "***REMOVED***"   // ← BuildConfig mein rakhna better hai
+        private const val ANTHROPIC_API_KEY =  " your_key"
         private const val MODEL = "claude-sonnet-4-20250514"
 
         // Kitne words se chhota text summarize karne layak hai
