@@ -6,6 +6,7 @@ import com.example.smartsummaryapp.model.SummaryState
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -130,6 +131,19 @@ class MainActivity : AppCompatActivity() {
                 if (isVisible) View.GONE else View.VISIBLE
             binding.tvOriginalLabel.text =
                 if (isVisible) "Original text ▸" else "Original text ▾"
+        }
+
+        binding.btnFindSimilar.setOnClickListener {
+            val inputText = binding.etTextInput.text?.toString()?.trim() ?: ""
+            if (inputText.isBlank()) {
+                showSnackbar("Pehle kuch text likho")
+                return@setOnClickListener
+            }
+            startActivity(
+                Intent(this, RAGActivity::class.java).apply {
+                    putExtra("query", inputText)
+                }
+            )
         }
     }
 

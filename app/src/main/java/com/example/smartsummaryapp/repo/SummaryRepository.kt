@@ -4,7 +4,11 @@ package com.example.smartsummaryapp.repo
 
 import android.content.Context
 import android.util.Log
+import com.example.smartsummaryapp.entity.SummaryDao
+import com.example.smartsummaryapp.entity.SummaryEntity
 import com.example.smartsummaryapp.model.SummarySource
+import com.google.gson.Gson
+import com.google.mlkit.nl.languageid.LanguageIdentification
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -18,6 +22,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
+import com.google.gson.reflect.TypeToken
+
 
 @Singleton
 class SummaryRepository @Inject constructor(
@@ -230,6 +238,114 @@ class SummaryRepository @Inject constructor(
             "Summary parse karne mein error aaya."
         }
     }
+
+    suspend fun saveSummary(text: String, apiKey: String, dao: SummaryDao) {
+        val embedding = getEmbedding(text, apiKey)
+        val entity = SummaryEntity(
+            text = text,
+            embedding = Gson().toJson(embedding),
+            category = detectCategory(text),  // auto detect ✅
+            language = detectLanguage(text)   // ML Kit se (neeche hai)
+        )
+        dao.insert(entity)
+    }
+    private fun detectCategory(text: String): String {
+        val lower = text.lowercase()
+        return when {
+            listOf("cab","taxi","ride","airport",
+                "transport","bus","train","metro")
+                .any { keyword -> lower.contains(keyword) } -> "transport"
+            listOf("food","restaurant","eat",
+                "recipe","biryani","dinner","lunch")
+                .any { keyword -> lower.contains(keyword) } -> "food"
+            listOf("weather","rain","temperature",
+                "forecast","sunny","cloudy")
+                .any { keyword -> lower.contains(keyword) } -> "weather"
+            else -> "general"
+        }
+    }
+
+    private suspend fun detectLanguage(text: String): String {
+        return suspendCoroutine { continuation ->
+            LanguageIdentification.getClient()
+                .identifyLanguage(text)
+                .addOnSuccessListener { lang ->
+                    continuation.resume(
+                        if (lang == "und") "en" else lang
+                    )
+                }
+                .addOnFailureListener {
+                    continuation.resume("en")
+                }
+        }
+    }
+
+    suspend fun findSimilar(
+        queryText: String,
+        apiKey: String,
+        dao: SummaryDao
+    ): List<Pair<SummaryEntity, Float>> {
+        val queryEmbedding = getEmbedding(queryText, apiKey)
+        val category = detectCategory(queryText)
+
+        // Index use karega — sirf relevant category mein search ⚡
+        val filtered = dao.getByCategory(category)
+            .ifEmpty { dao.getAll() } // fallback agar category match na ho
+
+        return filtered
+            .map { entity ->
+                val type = object : TypeToken<List<Float>>() {}.type
+                val embedding: List<Float> = Gson().fromJson(entity.embedding, type)
+                Pair(entity, cosineSimilarity(queryEmbedding, embedding))
+            }
+            .sortedByDescending { it.second }
+            .take(3)
+    }
+
+
+    suspend fun getEmbedding(text: String, apiKey: String): List<Float> {
+        return withContext(Dispatchers.IO) {
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=$apiKey")
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                setRequestProperty("Content-Type", "application/json")
+                doOutput = true
+                connectTimeout = 30000
+                readTimeout = 30000
+            }
+
+            val body = """
+            {
+              "model": "models/gemini-embedding-001",
+              "content": {
+                "parts": [{"text": "$text"}]
+              },
+              "taskType": "SEMANTIC_SIMILARITY"
+            }
+        """.trimIndent()
+
+            connection.outputStream.use { it.write(body.toByteArray()) }
+
+            val responseCode = connection.responseCode
+            if (responseCode != 200) {
+                val error = connection.errorStream?.bufferedReader()?.readText()
+                throw Exception("API Error $responseCode: $error")
+            }
+
+            val response = connection.inputStream.bufferedReader().readText()
+            val values = JSONObject(response)
+                .getJSONObject("embedding")
+                .getJSONArray("values")
+            List(values.length()) { i -> values.getDouble(i).toFloat() }
+        }
+    }
+    private fun cosineSimilarity(a: List<Float>, b: List<Float>): Float {
+        val dot = a.zip(b).sumOf { (x, y) -> (x * y).toDouble() }
+        val magA = Math.sqrt(a.sumOf { (it * it).toDouble() })
+        val magB = Math.sqrt(b.sumOf { (it * it).toDouble() })
+        return (dot / (magA * magB)).toFloat()
+    }
+
 }
 
 // ── Sealed class for Flow emissions ──────────────────────────────────
@@ -240,3 +356,6 @@ sealed class SummaryChunk {
     data class Complete(val text: String) : SummaryChunk()
     data class Error(val message: String) : SummaryChunk()
 }
+
+
+
