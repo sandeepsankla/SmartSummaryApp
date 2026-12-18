@@ -4,12 +4,6 @@
 
 Point the camera at a document, sign, or screenshot. Smart Summary extracts the text with **ML Kit OCR**, detects and translates the language on-device, embeds it for **semantic search**, and stores it locally in **Room** so you can later ask natural-language questions and get the most relevant captures back.
 
-<p align="center">
-  <img src="docs/screenshot.png" alt="Smart Summary screenshot" width="280"/>
-  <br/>
-  <em>Add a real screenshot or demo GIF at <code>docs/screenshot.png</code> to make this pop.</em>
-</p>
-
 ---
 
 ## ✨ Highlights
